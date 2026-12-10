@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Windows 95 - CRT Monitor Edition</title>
+<style>
+  :root {
+    --win-bg: #008080;
+    --win-gray: #c0c0c0;
+    --win-dark: #808080;
+    --win-darker: #000000;
+    --win-light: #ffffff;
+    --win-blue: #000080;
+    --win-blue-grad: #1084d0;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    font-family: "MS PGothic", "MS Gothic", "Osaka", "Courier New", monospace;
+  }
+
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #0e0e0e;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  /* ブラウン管の外枠（ベゼル） */
+  .crt-casing {
+    position: relative;
+    width: 96vw;
+    height: 94vh;
+    max-width: 1240px;
+    max-height: 920px;
+    background: linear-gradient(145deg, #dcd7cc, #b0aa9c);
+    border-radius: 38px;
+    padding: 26px 32px 46px 32px;
+    box-shadow: 
+      inset 0 2px 6px rgba(255,255,255,0.85),
+      inset 0 -5px 12px rgba(0,0,0,0.45),
+      0 25px 60px rgba(0,0,0,0.95);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* モニター下部のロゴと電源ランプ・コントロールボタン */
+  .crt-bottom-panel {
+    position: absolute;
+    bottom: 11px;
+    width: calc(100% - 80px);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .crt-brand {
+    color: #4a4843;
+    font-weight: bold;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.7);
+  }
+
+  .crt-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .crt-knob {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #c8c2b6, #9c968a);
+    border: 1px solid #777;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    cursor: pointer;
+    title: "ノイズ切替";
+  }
+
+  .crt-knob:active {
+    transform: scale(0.92);
+  }
+
+  .power-led {
+    width: 11px;
+    height: 11px;
+    background-color: #33ff33;
+    border-radius: 50%;
+    box-shadow: 0 0 8px #33ff33, inset 0 1px 2px #fff;
+    animation: ledPulse 3s infinite;
+  }
+
+  .power-led.off {
+    background-color: #334433;
+    box-shadow: none;
+    animation: none;
+  }
+
+  @keyframes ledPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.72; }
+  }
+
+  /* ブラウン管ガラス面（湾曲と画面内枠） */
+  .crt-screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background-color: var(--win-bg);
+    border-radius: 64px / 48px;
+    overflow: hidden;
+    box-shadow: 
+      inset 0 0 65px rgba(0, 0, 0, 0.88),
+      inset 0 0 18px rgba(0, 0, 0, 0.95),
+      0 0 0 7px #1e1e1e,
+      0 2px 5px rgba(255,255,255,0.6);
+    text-shadow: 0.7px 0 0 rgba(255,0,0,0.42), -0.7px 0 0 rgba(0,255,255,0.42);
+  }
+
+  /* ガラスの反射・湾曲ハイライト */
+  .crt-reflection {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background: radial-gradient(
+      circle at 28% 22%,
+      rgba(255, 255, 255, 0.13) 0%,
+      rgba(255, 255, 255, 0.03) 38%,
+      rgba(0, 0, 0, 0.36) 84%,
+      rgba(0, 0, 0, 0.78) 100%
+    );
+    border-radius: 64px / 48px;
+  }
+
+  /* 走査線（スキャンライン） */
+  .crt-scanlines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9998;
+    background: linear-gradient(
+      rgba(18, 16, 16, 0) 50%, 
+      rgba(0, 0, 0, 0.34) 50%
+    ), linear-gradient(
+      90deg,
+      rgba(255, 0, 0, 0.045),
+      rgba(0, 255, 0, 0.02),
+      rgba(0, 0, 255, 0.045)
+    );
+    background-size: 100% 3px, 6px 100%;
+  }
+
+  /* カメラ撮影時のリフレッシュレート干渉縞（ローリングバー） */
+  .crt-rolling-bar {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 18%;
+    background: linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.08) 40%,
+      rgba(0, 0, 0, 0.2) 50%,
+      rgba(255, 255, 255, 0.06) 60%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    pointer-events: none;
+    z-index: 9997;
+    animation: rollingScan 5.2s linear infinite;
+  }
+
+  @keyframes rollingScan {
+    0% { top: -20%; }
+    100% { top: 110%; }
+  }
+
+  /* 撮影ノイズ（砂嵐・フリッカー） */
+  .crt-noise {
+    position: absolute;
+    inset: -50%;
+    width: 200%;
+    height: 200%;
+    pointer-events: none;
+    z-index: 9996;
+    opacity: 0.06;
+    background-image: repeating-radial-gradient(circle at 17% 32%, rgba(255,255,255,0.4) 0, rgba(0,0,0,0.4) 2px, transparent 3px);
+    background-size: 6px 6px;
+    animation: noiseShift 0.18s steps(2) infinite, flicker 0.14s infinite;
+  }
+
+  @keyframes noiseShift {
+    0% { transform: translate(0, 0); }
+    50% { transform: translate(-2%, 2%); }
+    100% { transform: translate(2%, -2%); }
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 0.05; }
+    50% { opacity: 0.085; }
+  }
+
+  /* Windows 95 デスクトップ領域 */
+  .desktop {
+    position: relative;
+    width: 100%;
+    height: calc(100% - 30px);
+    padding: 18px 22px;
+    transform: perspective(1000px) scale(0.985);
+  }
+
+  /* デスクトップアイコン */
+  .desktop-icons {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: wrap;
+    height: 100%;
+    align-content: flex-start;
+    gap: 16px 12px;
+    width: 180px;
+  }
+
+  .d-icon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    color: #fff;
+    font-size: 11px;
+    cursor: pointer;
+    padding: 4px;
+    width: 76px;
+  }
+
+  .d-icon:hover .d-icon-label,
+  .d-icon.selected .d-icon-label {
+    background-color: var(--win-blue);
+    outline: 1px dotted #ffff00;
+  }
+
+  .d-icon-img {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 4px;
+  }
+
+  .d-icon-label {
+    padding: 1px 3px;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+
+  /* Windows 95 共通ボーダー */
+  .win95-outset {
+    background-color: var(--win-gray);
+    border-top: 2px solid var(--win-light);
+    border-left: 2px solid var(--win-light);
+    border-right: 2px solid var(--win-darker);
+    border-bottom: 2px solid var(--win-darker);
+    box-shadow: inset -1px -1px 0 var(--win-dark), inset 1px 1px 0 #dfdfdf;
+  }
+
+  .win95-inset {
+    background-color: #fff;
+    border-top: 2px solid var(--win-dark);
+    border-left: 2px solid var(--win-dark);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    box-shadow: inset 1px 1px 0 var(--win-darker), inset -1px -1px 0 #dfdfdf;
+  }
+
+  /* ウィンドウ共通 */
+  .window {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 2px 2px 10px rgba(0,0,0,0.5);
+  }
+
+  .title-bar {
+    background: linear-gradient(90deg, #808080, #a0a0a0);
+    color: #dfdfdf;
+    padding: 3px 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: bold;
+    font-size: 12px;
+    cursor: move;
+  }
+
+  .window.active .title-bar {
+    background: linear-gradient(90deg, var(--win-blue), var(--win-blue-grad));
+    color: #fff;
+  }
+
+  .title-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .title-controls {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .win-btn {
+    width: 18px;
+    height: 16px;
+    font-size: 11px;
+    line-height: 12px;
+    text-align: center;
+    font-weight: bold;
+    color: #000;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .win-btn:active {
+    border-top: 2px solid var(--win-darker);
+    border-left: 2px solid var(--win-darker);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+  }
+
+  .menu-bar {
+    display: flex;
+    gap: 12px;
+    padding: 3px 8px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--win-dark);
+  }
+
+  .menu-item span {
+    text-decoration: underline;
+  }
+
+  .address-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    border-top: 1px solid var(--win-light);
+  }
+
+  .address-input {
+    flex: 1;
+    padding: 2px 6px;
+    font-size: 12px;
+    color: #000;
+  }
+
+  /* ファイルマネージャー */
+  .explorer-body {
+    flex: 1;
+    display: flex;
+    padding: 4px;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .tree-pane {
+    width: 34%;
+    padding: 6px;
+    overflow-y: auto;
+    font-size: 12px;
+  }
+
+  .tree-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 4px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .tree-item.active {
+    background-color: var(--win-blue);
+    color: #fff;
+  }
+
+  .tree-indent {
+    padding-left: 14px;
+  }
+
+  .file-pane {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    grid-auto-rows: max-content;
+    gap: 14px 8px;
+    align-content: start;
+  }
+
+  .file-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    text-decoration: none;
+    color: #000;
+    font-size: 11px;
+    padding: 4px;
+    cursor: pointer;
+  }
+
+  .file-link:hover .file-name {
+    background-color: var(--win-blue);
+    color: #fff;
+    outline: 1px dotted #ffff00;
+  }
+
+  .file-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 4px;
+  }
+
+  .file-name {
+    word-break: break-all;
+    padding: 1px 3px;
+    line-height: 1.25;
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 8px;
+    font-size: 11px;
+    border-top: 1px solid var(--win-dark);
+  }
+
+  .status-box {
+    border-top: 1px solid var(--win-dark);
+    border-left: 1px solid var(--win-dark);
+    border-right: 1px solid var(--win-light);
+    border-bottom: 1px solid var(--win-light);
+    padding: 1px 6px;
+  }
+
+  /* メモ帳アプリ */
+  .notepad-area {
+    flex: 1;
+    width: 100%;
+    resize: none;
+    border: none;
+    outline: none;
+    padding: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    user-select: text;
+    font-family: "MS Gothic", monospace;
+  }
+
+  /* ペイントアプリ */
+  .paint-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--win-dark);
+    flex-wrap: wrap;
+  }
+
+  .color-swatch {
+    width: 18px;
+    height: 18px;
+    border: 1px solid #000;
+    cursor: pointer;
+  }
+
+  .color-swatch.active {
+    outline: 2px solid #fff;
+    box-shadow: 0 0 0 3px #000;
+  }
+
+  .paint-canvas-wrap {
+    flex: 1;
+    padding: 6px;
+    background: #808080;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  #paintCanvas {
+    background: #fff;
+    cursor: crosshair;
+    box-shadow: 2px 2px 0 #000;
+  }
+
+  /* マインスイーパー */
+  .mine-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    margin: 6px;
+  }
+
+  .mine-counter {
+    background: #000;
+    color: #ff0000;
+    font-family: "Courier New", monospace;
+    font-weight: bold;
+    font-size: 18px;
+    padding: 2px 6px;
+    border: 1px inset #808080;
+  }
+
+  .mine-face {
+    width: 28px;
+    height: 28px;
+    font-size: 16px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .mine-grid {
+    display: grid;
+    grid-template-columns: repeat(9, 24px);
+    grid-template-rows: repeat(9, 24px);
+    margin: 0 auto 8px auto;
+    border: 3px inset #fff;
+  }
+
+  .mine-cell {
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+    font-weight: bold;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    background-color: var(--win-gray);
+    border-top: 2px solid var(--win-light);
+    border-left: 2px solid var(--win-light);
+    border-right: 2px solid var(--win-dark);
+    border-bottom: 2px solid var(--win-dark);
+  }
+
+  .mine-cell.revealed {
+    border: 1px solid #999;
+    background-color: #d4d4d4;
+    cursor: default;
+  }
+
+  /* 電卓アプリ */
+  .calc-display {
+    margin: 8px;
+    padding: 4px 8px;
+    text-align: right;
+    font-size: 18px;
+    font-weight: bold;
+    height: 30px;
+    overflow: hidden;
+  }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    padding: 0 8px 8px 8px;
+  }
+
+  .calc-btn {
+    padding: 6px 0;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  /* タスクバー */
+  .taskbar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 30px;
+    background-color: var(--win-gray);
+    border-top: 2px solid var(--win-light);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px 6px;
+    z-index: 500;
+  }
+
+  .taskbar-left {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .start-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    font-weight: bold;
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .task-tabs {
+    display: flex;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .task-tab {
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: bold;
+    min-width: 110px;
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  .task-tab.active-tab {
+    background-color: #e4e4e4;
+    border-top: 2px solid var(--win-darker);
+    border-left: 2px solid var(--win-darker);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+  }
+
+  .tray {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    font-size: 12px;
+    border-top: 1px solid var(--win-dark);
+    border-left: 1px solid var(--win-dark);
+    border-right: 1px solid var(--win-light);
+    border-bottom: 1px solid var(--win-light);
+    flex-shrink: 0;
+  }
+
+  /* スタートメニュー */
+  .start-menu {
+    position: absolute;
+    bottom: 30px;
+    left: 6px;
+    width: 210px;
+    display: none;
+    z-index: 600;
+  }
+
+  .start-menu.open {
+    display: flex;
+  }
+
+  .start-sidebar {
+    width: 24px;
+    background: linear-gradient(to top, var(--win-blue), var(--win-blue-grad));
+    color: #c0c0c0;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    padding: 8px 3px;
+    font-weight: bold;
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+
+  .start-items {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 2px;
+  }
+
+  .start-item {
+    padding: 6px 10px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    color: #000;
+  }
+
+  .start-item:hover {
+    background-color: var(--win-blue);
+    color: #fff;
+  }
+
+  .start-divider {
+    height: 1px;
+    background: var(--win-dark);
+    border-bottom: 1px solid var(--win-light);
+    margin: 2px 4px;
+  }
+
+  @media (max-width: 768px) {
+    .crt-casing {
+      padding: 12px 14px 36px 14px;
+      border-radius: 20px;
+    }
+    .tree-pane {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="crt-casing">
+  <div class="crt-screen" id="crtScreen">
+    <!-- ブラウン管エフェクト層 -->
+    <div class="crt-noise" id="crtNoise"></div>
+    <div class="crt-rolling-bar" id="crtRollingBar"></div>
+    <div class="crt-scanlines"></div>
+    <div class="crt-reflection"></div>
+
+    <!-- デスクトップ -->
+    <div class="desktop" id="desktop">
+      <!-- デスクトップアイコン -->
+      <div class="desktop-icons">
+        <div class="d-icon" onclick="openApp('explorerWin')">
+          <svg class="d-icon-img" viewBox="0 0 32 32">
+            <path d="M2 8h10l3 3h15v15H2z" fill="#ffcc00" stroke="#000" stroke-width="1.5"/>
+            <path d="M2 12h28v14H2z" fill="#ffe666" stroke="#000" stroke-width="1.5"/>
+          </svg>
+          <span class="d-icon-label">リンク集</span>
+        </div>
+
+        <div class="d-icon" onclick="openApp('notepadWin')">
+          <svg class="d-icon-img" viewBox="0 0 32 32">
+            <path d="M6 3h14l6 6v20H6z" fill="#fff" stroke="#000" stroke-width="1.5"/>
+            <path d="M20 3v6h6" fill="#c0c0c0" stroke="#000" stroke-width="1.5"/>
+            <line x1="10" y1="14" x2="22" y2="14" stroke="#000" stroke-width="1.5"/>
+            <line x1="10" y1="18" x2="22" y2="18" stroke="#000" stroke-width="1.5"/>
+          </svg>
+          <span class="d-icon-label">Readme.txt</span>
+        </div>
+
+        <div class="d-icon" onclick="openApp('mineWin')">
+          <svg class="d-icon-img" viewBox="0 0 32 32">
+            <rect x="4" y="4" width="24" height="24" fill="#c0c0c0" stroke="#000" stroke-width="1.5"/>
+            <circle cx="16" cy="16" r="6" fill="#000"/>
+            <line x1="16" y1="7" x2="16" y2="25" stroke="#000" stroke-width="2"/>
+            <line x1="7" y1="16" x2="25" y2="16" stroke="#000" stroke-width="2"/>
+            <circle cx="14" cy="14" r="1.5" fill="#fff"/>
+          </svg>
+          <span class="d-icon-label">マインスイーパー</span>
+        </div>
+
+        <div class="d-icon" onclick="openApp('paintWin')">
+          <svg class="d-icon-img" viewBox="0 0 32 32">
+            <rect x="4" y="4" width="24" height="24" fill="#fff" stroke="#000" stroke-width="1.5"/>
+            <circle cx="12" cy="12" r="3" fill="#ff0000"/>
+            <circle cx="20" cy="12" r="3" fill="#0000ff"/>
+            <circle cx="16" cy="20" r="3" fill="#00aa00"/>
+          </svg>
+          <span class="d-icon-label">ペイント</span>
+        </div>
+
+        <div class="d-icon" onclick="openApp('calcWin')">
+          <svg class="d-icon-img" viewBox="0 0 32 32">
+            <rect x="6" y="3" width="20" height="26" fill="#c0c0c0" stroke="#000" stroke-width="1.5"/>
+            <rect x="9" y="6" width="14" height="5" fill="#008080" stroke="#000" stroke-width="1"/>
+            <rect x="9" y="14" width="3" height="3" fill="#fff"/>
+            <rect x="14" y="14" width="3" height="3" fill="#fff"/>
+            <rect x="19" y="14" width="3" height="3" fill="#fff"/>
+            <rect x="9" y="19" width="3" height="3" fill="#fff"/>
+            <rect x="14" y="19" width="3" height="3" fill="#fff"/>
+            <rect x="19" y="19" width="3" height="3" fill="#fff"/>
+          </svg>
+          <span class="d-icon-label">電卓</span>
+        </div>
+      </div>
+
+      <!-- 1. ファイルマネージャー（リンク集） -->
+      <div class="window win95-outset active" id="explorerWin" style="top: 6%; left: 16%; width: 68%; max-width: 680px; height: 76%; z-index: 20;" onmousedown="focusWindow('explorerWin')">
+        <div class="title-bar" data-drag="explorerWin">
+          <div class="title-bar-left">
+            <span>📂 ファイル マネージャー - [C:\HOMEPAGE\LINKS]</span>
+          </div>
+          <div class="title-controls">
+            <button class="win-btn win95-outset" onclick="minimizeApp('explorerWin')">_</button>
+            <button class="win-btn win95-outset" onclick="maximizeApp('explorerWin')">□</button>
+            <button class="win-btn win95-outset" onclick="closeApp('explorerWin')">×</button>
+          </div>
+        </div>
+        <div class="menu-bar">
+          <div class="menu-item"><span>フ</span>ァイル(F)</div>
+          <div class="menu-item"><span>編</span>集(E)</div>
+          <div class="menu-item"><span>表</span>示(V)</div>
+          <div class="menu-item"><span>ヘ</span>ルプ(H)</div>
+        </div>
+        <div class="address-bar">
+          <span>場所(A):</span>
+          <div class="address-input win95-inset" id="currentPath">C:\HOMEPAGE\LINKS\MAIN</div>
+        </div>
+        <div class="explorer-body">
+          <div class="tree-pane win95-inset">
+            <div class="tree-item" onclick="switchFolder('all', 'C:\HOMEPAGE\LINKS', this)">📁 C:\HOMEPAGE</div>
+            <div class="tree-indent">
+              <div class="tree-item active" onclick="switchFolder('main', 'C:\HOMEPAGE\LINKS\MAIN', this)">📂 メインリンク (MAIN)</div>
+              <div class="tree-item" onclick="switchFolder('sns', 'C:\HOMEPAGE\LINKS\SNS', this)">📁 SNS・連絡先 (SNS)</div>
+              <div class="tree-item" onclick="switchFolder('works', 'C:\HOMEPAGE\LINKS\WORKS', this)">📁 作品・倉庫 (WORKS)</div>
+            </div>
+          </div>
+          <div class="file-pane win95-inset" id="filePane"></div>
+        </div>
+        <div class="status-bar">
+          <div class="status-box" id="itemCount">0 個のオブジェクト</div>
+          <div class="status-box">クリックでリンク先へ移動</div>
+        </div>
+      </div>
+
+      <!-- 2. メモ帳 (Readme.txt) -->
+      <div class="window win95-outset" id="notepadWin" style="top: 14%; left: 26%; width: 420px; max-width: 88%; height: 300px; display: none; z-index: 15;" onmousedown="focusWindow('notepadWin')">
+        <div class="title-bar" data-drag="notepadWin">
+          <div class="title-bar-left"><span>📝 Readme.txt - メモ帳</span></div>
+          <div class="title-controls">
+            <button class="win-btn win95-outset" onclick="minimizeApp('notepadWin')">_</button>
+            <button class="win-btn win95-outset" onclick="closeApp('notepadWin')">×</button>
+          </div>
+        </div>
+        <div class="menu-bar">
+          <div class="menu-item"><span>フ</span>ァイル(F)</div>
+          <div class="menu-item"><span>編</span>集(E)</div>
+          <div class="menu-item"><span>検</span>索(S)</div>
+        </div>
+        <textarea class="notepad-area win95-inset">ようこそ！Windows 95風ホームページへ。
+
+【使い方】
+・左の「リンク集」フォルダから各ページへ移動できます。
+・デスクトップやスタートメニューから当時のミニゲームや
+　アクセサリ（マインスイーパー・ペイント・電卓）を遊べます。
+・モニター右下の丸いツマミを押すと、ブラウン管の
+　撮影ノイズの強さを切り替えられます。
+
+※このメモ帳にも自由に文字を打ち込めます！</textarea>
+      </div>
+
+      <!-- 3. マインスイーパー -->
+      <div class="window win95-outset" id="mineWin" style="top: 10%; left: 32%; width: 250px; display: none; z-index: 16;" onmousedown="focusWindow('mineWin')">
+        <div class="title-bar" data-drag="mineWin">
+          <div class="title-bar-left"><span>💣 マインスイーパー</span></div>
+          <div class="title-controls">
+            <button class="win-btn win95-outset" onclick="minimizeApp('mineWin')">_</button>
+            <button class="win-btn win95-outset" onclick="closeApp('mineWin')">×</button>
+          </div>
+        </div>
+        <div class="mine-header win95-inset">
+          <div class="mine-counter" id="mineCount">010</div>
+          <button class="mine-face win95-outset" id="mineFace" onclick="initMinesweeper()">🙂</button>
+          <div class="mine-counter" id="mineTimer">000</div>
+        </div>
+        <div class="mine-grid" id="mineGrid"></div>
+      </div>
+
+      <!-- 4. ペイント -->
+      <div class="window win95-outset" id="paintWin" style="top: 12%; left: 20%; width: 440px; max-width: 90%; height: 340px; display: none; z-index: 17;" onmousedown="focusWindow('paintWin')">
+        <div class="title-bar" data-drag="paintWin">
+          <div class="title-bar-left"><span>🎨 無題 - ペイント</span></div>
+          <div class="title-controls">
+            <button class="win-btn win95-outset" onclick="minimizeApp('paintWin')">_</button>
+            <button class="win-btn win95-outset" onclick="closeApp('paintWin')">×</button>
+          </div>
+        </div>
+        <div class="paint-toolbar">
+          <div class="color-swatch active" style="background:#000000" onclick="setPaintColor('#000000', this)"></div>
+          <div class="color-swatch" style="background:#ff0000" onclick="setPaintColor('#ff0000', this)"></div>
+          <div class="color-swatch" style="background:#0000ff" onclick="setPaintColor('#0000ff', this)"></div>
+          <div class="color-swatch" style="background:#008000" onclick="setPaintColor('#008000', this)"></div>
+          <div class="color-swatch" style="background:#ffff00" onclick="setPaintColor('#ffff00', this)"></div>
+          <div class="color-swatch" style="background:#ffffff" onclick="setPaintColor('#ffffff', this)"></div>
+          <button class="win95-outset" style="font-size:11px; padding:2px 6px; cursor:pointer;" onclick="clearPaint()">全消去</button>
+        </div>
+        <div class="paint-canvas-wrap win95-inset">
+          <canvas id="paintCanvas" width="380" height="230"></canvas>
+        </div>
+      </div>
+
+      <!-- 5. 電卓 -->
+      <div class="window win95-outset" id="calcWin" style="top: 18%; left: 38%; width: 220px; display: none; z-index: 18;" onmousedown="focusWindow('calcWin')">
+        <div class="title-bar" data-drag="calcWin">
+          <div class="title-bar-left"><span>🧮 電卓</span></div>
+          <div class="title-controls">
+            <button class="win-btn win95-outset" onclick="minimizeApp('calcWin')">_</button>
+            <button class="win-btn win95-outset" onclick="closeApp('calcWin')">×</button>
+          </div>
+        </div>
+        <div class="calc-display win95-inset" id="calcDisplay">0</div>
+        <div class="calc-grid">
+          <button class="calc-btn win95-outset" onclick="calcInput('7')">7</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('8')">8</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('9')">9</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('/')">/</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('4')">4</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('5')">5</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('6')">6</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('*')">*</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('1')">1</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('2')">2</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('3')">3</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('-')">-</button>
+          <button class="calc-btn win95-outset" onclick="calcClear()">C</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('0')">0</button>
+          <button class="calc-btn win95-outset" onclick="calcEqual()">=</button>
+          <button class="calc-btn win95-outset" onclick="calcInput('+')">+</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- スタートメニュー -->
+    <div class="start-menu win95-outset" id="startMenu">
+      <div class="start-sidebar">Windows95</div>
+      <div class="start-items">
+        <div class="start-item" onclick="openApp('explorerWin'); toggleStartMenu();">📂 ファイル マネージャー</div>
+        <div class="start-item" onclick="openApp('notepadWin'); toggleStartMenu();">📝 メモ帳 (Readme)</div>
+        <div class="start-item" onclick="openApp('paintWin'); toggleStartMenu();">🎨 ペイント</div>
+        <div class="start-item" onclick="openApp('calcWin'); toggleStartMenu();">🧮 電卓</div>
+        <div class="start-item" onclick="openApp('mineWin'); toggleStartMenu();">💣 マインスイーパー</div>
+        <div class="start-divider"></div>
+        <div class="start-item" onclick="shutdownEffect()">🔌 Windows の終了...</div>
+      </div>
+    </div>
+
+    <!-- タスクバー -->
+    <div class="taskbar">
+      <div class="taskbar-left">
+        <button class="start-btn win95-outset" onclick="toggleStartMenu()">
+          <svg width="14" height="14" viewBox="0 0 16 16">
+            <rect x="1" y="1" width="6" height="6" fill="#ff0000"/>
+            <rect x="9" y="1" width="6" height="6" fill="#00aa00"/>
+            <rect x="1" y="9" width="6" height="6" fill="#0000ff"/>
+            <rect x="9" y="9" width="6" height="6" fill="#ffcc00"/>
+          </svg>
+          スタート
+        </button>
+        <div class="task-tabs" id="taskTabs"></div>
+      </div>
+      <div class="tray">
+        <span title="音量">🔊</span>
+        <span id="clock">12:00</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- モニター下部パネル -->
+  <div class="crt-bottom-panel">
+    <div class="crt-brand">TRINITRON-95 MULTISCAN</div>
+    <div class="crt-controls">
+      <span style="font-size:10px; color:#555; font-weight:bold;">NOISE</span>
+      <div class="crt-knob" onclick="cycleNoiseLevel()" title="クリックでノイズ強度を切り替え"></div>
+      <div class="power-led" id="powerLed"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// ★ここでリンク集の中身を自由に編集できます★
+// category: 'main' | 'sns' | 'works'
+// type: 'web' | 'text' | 'folder' | 'music'
+// ==========================================
+const linkData = [
+  { name: "プロフィール.txt", url: "https://example.com", category: "main", type: "text" },
+  { name: "ブログ日記.html", url: "https://example.com", category: "main", type: "web" },
+  { name: "掲示板(BBS).cgi", url: "https://example.com", category: "main", type: "web" },
+  { name: "X (Twitter).url", url: "https://x.com", category: "sns", type: "web" },
+  { name: "YouTube.url", url: "https://youtube.com", category: "sns", type: "web" },
+  { name: "GitHub.url", url: "https://github.com", category: "sns", type: "web" },
+  { name: "イラスト倉庫", url: "https://example.com", category: "works", type: "folder" },
+  { name: "MIDI音楽館.mid", url: "https://example.com", category: "works", type: "music" },
+  { name: "自作ゲーム.exe", url: "https://example.com", category: "works", type: "web" }
+];
+
+// ==========================================
+// 1. ファイルマネージャー処理
+// ==========================================
+function getIconSvg(type) {
+  if (type === "text") {
+    return `<svg class="file-icon" viewBox="0 0 32 32"><path d="M6 3h14l6 6v20H6z" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M20 3v6h6" fill="#c0c0c0" stroke="#000" stroke-width="1.5"/><line x1="10" y1="13" x2="22" y2="13" stroke="#000" stroke-width="1.5"/><line x1="10" y1="17" x2="22" y2="17" stroke="#000" stroke-width="1.5"/><line x1="10" y1="21" x2="18" y2="21" stroke="#000" stroke-width="1.5"/></svg>`;
+  } else if (type === "folder") {
+    return `<svg class="file-icon" viewBox="0 0 32 32"><path d="M2 8h10l3 3h15v15H2z" fill="#ffcc00" stroke="#000" stroke-width="1.5"/><path d="M2 12h28v14H2z" fill="#ffe666" stroke="#000" stroke-width="1.5"/></svg>`;
+  } else if (type === "music") {
+    return `<svg class="file-icon" viewBox="0 0 32 32"><rect x="5" y="4" width="22" height="24" fill="#c0c0c0" stroke="#000" stroke-width="1.5"/><circle cx="14" cy="21" r="3" fill="#000080"/><path d="M16 21V9l6-2v4l-5 1.5" fill="none" stroke="#000080" stroke-width="2"/></svg>`;
+  } else {
+    return `<svg class="file-icon" viewBox="0 0 32 32"><path d="M6 3h14l6 6v20H6z" fill="#fff" stroke="#000" stroke-width="1.5"/><circle cx="16" cy="18" r="6" fill="#1084d0" stroke="#000" stroke-width="1"/><ellipse cx="16" cy="18" rx="2.5" ry="6" fill="none" stroke="#fff" stroke-width="1"/><line x1="10" y1="18" x2="22" y2="18" stroke="#fff" stroke-width="1"/></svg>`;
+  }
+}
+
+function renderFiles(category) {
+  const filePane = document.getElementById("filePane");
+  const filtered = category === "all" ? linkData : linkData.filter(item => item.category === category);
+  filePane.innerHTML = filtered.map(item => `
+    <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="file-link">
+      ${getIconSvg(item.type)}
+      <span class="file-name">${item.name}</span>
+    </a>
+  `).join("");
+  document.getElementById("itemCount").textContent = `${filtered.length} 個のオブジェクト`;
+}
+
+function switchFolder(category, pathText, el) {
+  document.querySelectorAll(".tree-item").forEach(item => item.classList.remove("active"));
+  if (el) el.classList.add("active");
+  document.getElementById("currentPath").textContent = pathText;
+  renderFiles(category);
+}
+
+renderFiles("main");
+
+// ==========================================
+// 2. ウィンドウ・タスクバー管理
+// ==========================================
+const appMeta = {
+  explorerWin: { title: "📂 ファイル マネージャー", open: true, maximized: false, orig: {} },
+  notepadWin:  { title: "📝 Readme.txt", open: false, maximized: false, orig: {} },
+  mineWin:     { title: "💣 マインスイーパー", open: false, maximized: false, orig: {} },
+  paintWin:    { title: "🎨 ペイント", open: false, maximized: false, orig: {} },
+  calcWin:     { title: "🧮 電卓", open: false, maximized: false, orig: {} }
+};
+
+let topZ = 30;
+
+function focusWindow(id) {
+  topZ++;
+  document.querySelectorAll(".window").forEach(w => w.classList.remove("active"));
+  const win = document.getElementById(id);
+  if (win) {
+    win.style.zIndex = topZ;
+    win.classList.add("active");
+  }
+  renderTaskTabs(id);
+}
+
+function openApp(id) {
+  const win = document.getElementById(id);
+  win.style.display = "flex";
+  appMeta[id].open = true;
+  focusWindow(id);
+}
+
+function closeApp(id) {
+  document.getElementById(id).style.display = "none";
+  appMeta[id].open = false;
+  renderTaskTabs(null);
+}
+
+function minimizeApp(id) {
+  document.getElementById(id).style.display = "none";
+  renderTaskTabs(null);
+}
+
+function maximizeApp(id) {
+  const win = document.getElementById(id);
+  const meta = appMeta[id];
+  if (!meta.maximized) {
+    meta.orig = { top: win.style.top, left: win.style.left, width: win.style.width, height: win.style.height, maxWidth: win.style.maxWidth };
+    win.style.top = "0";
+    win.style.left = "0";
+    win.style.width = "100%";
+    win.style.height = "100%";
+    win.style.maxWidth = "none";
+    meta.maximized = true;
+  } else {
+    Object.assign(win.style, meta.orig);
+    meta.maximized = false;
+  }
+}
+
+function renderTaskTabs(activeId) {
+  const container = document.getElementById("taskTabs");
+  container.innerHTML = Object.keys(appMeta)
+    .filter(id => appMeta[id].open)
+    .map(id => `
+      <div class="task-tab win95-outset ${id === activeId ? 'active-tab' : ''}" onclick="openApp('${id}')">
+        ${appMeta[id].title}
+      </div>
+    `).join("");
+}
+
+renderTaskTabs("explorerWin");
+
+// ドラッグ移動（全ウィンドウ共通）
+let dragTarget = null, dragOffsetX = 0, dragOffsetY = 0;
+
+document.querySelectorAll("[data-drag]").forEach(bar => {
+  bar.addEventListener("mousedown", (e) => {
+    if (e.target.tagName === "BUTTON") return;
+    const winId = bar.getAttribute("data-drag");
+    if (appMeta[winId].maximized) return;
+    dragTarget = document.getElementById(winId);
+    focusWindow(winId);
+    dragOffsetX = e.clientX - dragTarget.offsetLeft;
+    dragOffsetY = e.clientY - dragTarget.offsetTop;
+  });
+});
+
+document.addEventListener("mousemove", (e) => {
+  if (!dragTarget) return;
+  dragTarget.style.left = `${e.clientX - dragOffsetX}px`;
+  dragTarget.style.top = `${e.clientY - dragOffsetY}px`;
+});
+
+document.addEventListener("mouseup", () => {
+  dragTarget = null;
+});
+
+// ==========================================
+// 3. マインスイーパー実装
+// ==========================================
+const ROWS = 9, COLS = 9, MINES = 10;
+let board = [], mineGameOver = false, mineTimerVal = 0, mineTimerId = null;
+
+function initMinesweeper() {
+  clearInterval(mineTimerId);
+  mineTimerVal = 0;
+  mineGameOver = false;
+  document.getElementById("mineTimer").textContent = "000";
+  document.getElementById("mineCount").textContent = String(MINES).padStart(3, "0");
+  document.getElementById("mineFace").textContent = "🙂";
+
+  board = Array.from({ length: ROWS }, () =>
+    Array.from({ length: COLS }, () => ({ mine: false, revealed: false, flag: false, count: 0 }))
+  );
+
+  let placed = 0;
+  while (placed < MINES) {
+    const r = Math.floor(Math.random() * ROWS);
+    const c = Math.floor(Math.random() * COLS);
+    if (!board[r][c].mine) {
+      board[r][c].mine = true;
+      placed++;
+    }
+  }
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (board[r][c].mine) continue;
+      let cnt = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && board[nr][nc].mine) cnt++;
+        }
+      }
+      board[r][c].count = cnt;
+    }
+  }
+
+  mineTimerId = setInterval(() => {
+    if (!mineGameOver && mineTimerVal < 999) {
+      mineTimerVal++;
+      document.getElementById("mineTimer").textContent = String(mineTimerVal).padStart(3, "0");
+    }
+  }, 1000);
+
+  renderMineGrid();
+}
+
+function renderMineGrid() {
+  const grid = document.getElementById("mineGrid");
+  const colors = ["", "#0000ff", "#008000", "#ff0000", "#000080", "#800000", "#008080", "#000", "#808080"];
+  grid.innerHTML = "";
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = board[r][c];
+      const div = document.createElement("div");
+      div.className = "mine-cell" + (cell.revealed ? " revealed" : "");
+      if (cell.revealed) {
+        if (cell.mine) {
+          div.textContent = "💣";
+          div.style.backgroundColor = "#ff4444";
+        } else if (cell.count > 0) {
+          div.textContent = cell.count;
+          div.style.color = colors[cell.count];
+        }
+      } else if (cell.flag) {
+        div.textContent = "🚩";
+      }
+      div.onclick = () => revealCell(r, c);
+      div.oncontextmenu = (e) => {
+        e.preventDefault();
+        toggleFlag(r, c);
+      };
+      grid.appendChild(div);
+    }
+  }
+}
+
+function toggleFlag(r, c) {
+  if (mineGameOver || board[r][c].revealed) return;
+  board[r][c].flag = !board[r][c].flag;
+  const flags = board.flat().filter(x => x.flag).length;
+  document.getElementById("mineCount").textContent = String(Math.max(0, MINES - flags)).padStart(3, "0");
+  renderMineGrid();
+}
+
+function revealCell(r, c) {
+  if (mineGameOver || board[r][c].revealed || board[r][c].flag) return;
+  board[r][c].revealed = true;
+
+  if (board[r][c].mine) {
+    mineGameOver = true;
+    document.getElementById("mineFace").textContent = "😵";
+    board.forEach(row => row.forEach(cell => { if (cell.mine) cell.revealed = true; }));
+    renderMineGrid();
+    return;
+  }
+
+  if (board[r][c].count === 0) {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) revealCell(nr, nc);
+      }
+    }
+  }
+
+  const unrevealed = board.flat().filter(x => !x.revealed).length;
+  if (unrevealed === MINES) {
+    mineGameOver = true;
+    document.getElementById("mineFace").textContent = "😎";
+  }
+  renderMineGrid();
+}
+
+initMinesweeper();
+
+// ==========================================
+// 4. ペイント実装
+// ==========================================
+const canvas = document.getElementById("paintCanvas");
+const ctx = canvas.getContext("2d");
+let painting = false, paintColor = "#000000";
+
+ctx.fillStyle = "#ffffff";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+function setPaintColor(color, el) {
+  paintColor = color;
+  document.querySelectorAll(".color-swatch").forEach(s => s.classList.remove("active"));
+  el.classList.add("active");
+}
+
+function clearPaint() {
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+canvas.addEventListener("mousedown", (e) => {
+  painting = true;
+  drawDot(e);
+});
+canvas.addEventListener("mousemove", (e) => {
+  if (painting) drawDot(e);
+});
+window.addEventListener("mouseup", () => painting = false);
+
+function drawDot(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  ctx.fillStyle = paintColor;
+  ctx.fillRect(x - 2, y - 2, 4, 4);
+}
+
+// ==========================================
+// 5. 電卓実装
+// ==========================================
+let calcExpr = "";
+
+function calcInput(val) {
+  if (calcExpr === "Error") calcExpr = "";
+  calcExpr += val;
+  document.getElementById("calcDisplay").textContent = calcExpr;
+}
+
+function calcClear() {
+  calcExpr = "";
+  document.getElementById("calcDisplay").textContent = "0";
+}
+
+function calcEqual() {
+  try {
+    if (!/^[0-9+\-*/.]+$/.test(calcExpr)) throw new Error();
+    const res = Function('"use strict";return (' + calcExpr + ')')();
+    calcExpr = String(Math.round(res * 1000000) / 1000000);
+    document.getElementById("calcDisplay").textContent = calcExpr;
+  } catch {
+    calcExpr = "Error";
+    document.getElementById("calcDisplay").textContent = "Error";
+  }
+}
+
+// ==========================================
+// 6. 時計・スタートメニュー・モニター調整
+// ==========================================
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, "0");
+  const m = String(now.getMinutes()).padStart(2, "0");
+  document.getElementById("clock").textContent = `${h}:${m}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function toggleStartMenu() {
+  document.getElementById("startMenu").classList.toggle("open");
+}
+
+let noiseMode = 0; // 0: 標準, 1: 強め(カメラ接写風), 2: 弱め
+function cycleNoiseLevel() {
+  noiseMode = (noiseMode + 1) % 3;
+  const noiseEl = document.getElementById("crtNoise");
+  const barEl = document.getElementById("crtRollingBar");
+  if (noiseMode === 0) {
+    noiseEl.style.opacity = "0.06";
+    barEl.style.opacity = "1";
+  } else if (noiseMode === 1) {
+    noiseEl.style.opacity = "0.14";
+    barEl.style.opacity = "1.6";
+  } else {
+    noiseEl.style.opacity = "0.015";
+    barEl.style.opacity = "0.3";
+  }
+}
+
+function shutdownEffect() {
+  document.getElementById("powerLed").classList.add("off");
+  const screen = document.getElementById("crtScreen");
+  screen.innerHTML = `
+    <div style="width:100%;height:100%;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#ff8800;font-size:20px;font-weight:bold;text-align:center;padding:20px;">
+      <p>Windows の電源を切る準備ができました。</p>
+      <button onclick="location.reload()" style="margin-top:16px;padding:6px 16px;font-size:14px;cursor:pointer;background:#c0c0c0;border:2px outset #fff;">再起動する</button>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>
