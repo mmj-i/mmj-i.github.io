@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Button Apple!</title>
+<style>
+  body {
+    background: #1a1a1a;
+    color: #fff;
+    font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 20px;
+  }
+  .controls {
+    margin-bottom: 15px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  #screen {
+    display: grid;
+    grid-template-columns: repeat(48, 14px);
+    grid-template-rows: repeat(36, 14px);
+    gap: 1px;
+    padding: 4px;
+    border-radius: 4px;
+  }
+  #screen button {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+  #screen button:disabled {
+    cursor: not-allowed;
+  }
+</style>
+</head>
+<body>
+<div id="opening-cover">
+  <div class="opening-logo">MMJ-I<br>Button Apple</div>
+</div>
+
+<style>
+#opening-cover {
+  position: fixed;
+  inset: 0;
+  background-color: #111111;
+  color: #ffffff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  transition: transform 0.8s cubic-bezier(0.77, 0, 0.175, 1); /* 滑らかな加速・減速 */
+}
+
+.opening-logo {
+  font-size: 2rem;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+  opacity: 0;
+  transform: translateY(15px);
+  animation: logoFadeIn 0.8s ease forwards 0.2s;
+}
+
+#opening-cover.is-loaded {
+  transform: translateY(-100%);
+}
+
+@keyframes logoFadeIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+</style>
+
+<script>
+window.addEventListener('load', () => {
+  const cover = document.getElementById('opening-cover');
+
+  setTimeout(() => {
+    cover.classList.add('is-loaded');
+  }, 3000);
+});
+</script>
+
+
+  <div class="controls">
+    <input type="file" id="videoInput" accept="video/*">
+    <button id="playBtn" disabled>play/stop</button>
+  </div>
+
+  <div id="screen"></div>
+
+  <video id="video" playsinline muted style="display:none;"></video>
+  <canvas id="canvas" width="48" height="36" style="display:none;"></canvas>
+
+<script>
+  const COLS = 48;
+  const ROWS = 36;
+  const TOTAL = COLS * ROWS;
+
+  const screen = document.getElementById('screen');
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const videoInput = document.getElementById('videoInput');
+  const playBtn = document.getElementById('playBtn');
+
+  const buttons = [];
+  const prevStates = new Array(TOTAL).fill(false);
+
+  const fragment = document.createDocumentFragment();
+  for (let i = 0; i < TOTAL; i++) {
+    const btn = document.createElement('button');
+    fragment.appendChild(btn);
+    buttons.push(btn);
+  }
+  screen.appendChild(fragment);
+
+  videoInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    video.src = URL.createObjectURL(file);
+    video.muted = false; 
+    playBtn.disabled = false;
+    video.play();
+  });
+
+  playBtn.addEventListener('click', () => {
+    if (video.paused) video.play();
+    else video.pause();
+  });
+
+  function render() {
+    if (!video.paused && !video.ended) {
+      ctx.drawImage(video, 0, 0, COLS, ROWS);
+      const imageData = ctx.getImageData(0, 0, COLS, ROWS).data;
+
+      for (let i = 0; i < TOTAL; i++) {
+        const offset = i * 4;
+        const brightness = (imageData[offset] + imageData[offset + 1] + imageData[offset + 2]) / 3;
+        
+        const isDisabled = brightness < 128;
+
+        if (prevStates[i] !== isDisabled) {
+          buttons[i].disabled = isDisabled;
+          prevStates[i] = isDisabled;
+        }
+      }
+    }
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+</script>
+</body>
+</html>
