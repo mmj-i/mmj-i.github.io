@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Button Apple!</title>
+<title>Button Apple!!!</title>
 <style>
   body {
     background: #1a1a1a;
@@ -40,11 +40,44 @@
     cursor: not-allowed;
     background-color: #6b6b6b;
   }
+
+    #danmakuOverlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none; 
+      overflow: hidden;     
+      z-index: 9999;        
+    }
+
+    .danmaku-text {
+      position: absolute;
+      left: 100%; 
+      white-space: nowrap;
+      font-size: 32px;
+      font-weight: bold;
+      color: #ffffff;
+      text-shadow: 2px 2px 3px #000, -2px -2px 3px #000, 2px -2px 3px #000, -2px 2px 3px #000;
+      animation: flowLeft linear forwards;
+    }
+
+    @keyframes flowLeft {
+      0% {
+        left: 100%;
+        transform: translateX(0);
+      }
+      100% {
+        left: 0%;
+        transform: translateX(-100%);
+      }
+    }
 </style>
 </head>
 <body>
 <div id="opening-cover">
-  <div class="opening-logo">MMJ-I<br>Button Apple</div>
+  <div class="opening-logo">MMJ-I<br>Button Apple!!!</div>
 </div>
 
 <style>
@@ -91,6 +124,7 @@ window.addEventListener('load', () => {
 });
 </script>
 
+  <div id="danmakuOverlay"></div>
 
   <div class="controls">
     <input type="file" id="videoInput" accept="video/*">
@@ -160,6 +194,44 @@ window.addEventListener('load', () => {
   }
 
   requestAnimationFrame(render);
+
+  screen.addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON') return;
+
+    shootDanmaku("button apple!!!", 20);
+  });
+
 </script>
+  <script>
+    function shootDanmaku(text, count) {
+      const overlay = document.getElementById('danmakuOverlay');
+      if (!overlay) return;
+
+      for (let i = 0; i < count; i++) {
+        const delay = Math.random() * 1500;
+        setTimeout(() => {
+          createSingleText(overlay, text);
+        }, delay);
+      }
+    }
+
+    function createSingleText(overlay, text) {
+      const el = document.createElement('div');
+      el.className = 'danmaku-text';
+      el.textContent = text;
+
+      const randomTop = Math.floor(Math.random() * 85) + 5;
+      el.style.top = randomTop + '%';
+
+      const randomDuration = (Math.random() * 3 + 3).toFixed(1);
+      el.style.animationDuration = randomDuration + 's';
+
+      overlay.appendChild(el);
+
+      el.onanimationend = () => {
+        el.remove();
+      };
+    }
+  </script>
 </body>
 </html>
